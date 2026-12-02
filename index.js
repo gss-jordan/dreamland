@@ -753,6 +753,27 @@
     } catch (_) {}
   }
 
+  // Revenge's Fonts page previews each font with TextStyleSheet["text-md/medium"],
+  // which newer Discord builds no longer have, so the page crashes with
+  // "Cannot read property 'fontFamily' of undefined". Put back an alias.
+  let fontAlias = null;
+  function fixFontPreview() {
+    try {
+      const mod = vd.metro.findByProps("TextStyleSheet");
+      const sheet = mod && mod.TextStyleSheet;
+      if (!sheet || sheet["text-md/medium"] !== undefined) return;
+      const has = k => sheet[k] && typeof sheet[k].fontFamily === "string";
+      const pick = ["text-md/normal", "text-md/semibold", "text-sm/medium", "text-sm/normal"].find(has) || Object.keys(sheet).find(has);
+      if (!pick) return;
+      sheet["text-md/medium"] = sheet[pick];
+      fontAlias = sheet;
+    } catch (_) {}
+  }
+  function undoFontPreview() {
+    try { if (fontAlias) delete fontAlias["text-md/medium"]; } catch (_) {}
+    fontAlias = null;
+  }
+
   // ------------------------------------------------------------- settings UI
 
   const UI = {
@@ -826,6 +847,7 @@
     announced = false;
     S.placed = false;
     initStore();
+    fixFontPreview();
     try {
       const base = vd.metro.findByProps("BaseNavigationContainer");
       const nav = vd.metro.findByProps("NavigationContainer");
@@ -847,6 +869,7 @@
     refresh();
     stopLoop();
     S.fx = null;
+    undoFontPreview();
     patches.splice(0).forEach(unpatch => { try { unpatch(); } catch (_) {} });
   };
 
